@@ -1,6 +1,6 @@
 // Packrat: a sticker on every Makita pack. Tap it for the pack's health over time (from Cellmate's readings),
 // its charge count, and who has it when it's lent out.
-import { $, h, mount, toast, sheet, confirmSheet, route, go, dayText, ageText, daysSince, stampText, today, buzz, held, sampleLink, onRoute } from './kit/ui.js';
+import { $, h, mount, toast, undoToast, sheet, confirmSheet, route, go, dayText, ageText, daysSince, stampText, today, buzz, held, sampleLink, onRoute } from './kit/ui.js';
 import { Ledger, watchConnectLinks, refusedLine, STILL_LOADING } from './kit/ledger.js';
 import { tagUrl, newId } from './kit/tags.js';
 import { nfcPanel } from './kit/panel.js';
@@ -84,7 +84,10 @@ function renderPack(p) {
     p.note ? h('p', { class: 'note' }, p.note) : null,
     loan ? h('div', { class: 'notice warn' }, h('p', {}, h('b', {}, `Out with ${loan.who}`), ` since ${dayText(loan.out)} `, h('span', { style: 'white-space:nowrap' }, `(${loanAgeWords(loan)}).`), loan.note ? ' ' + loan.note : '')) : null,
     h('div', { class: 'btns stack' }, loan
-      ? h('button', { type: 'button', class: 'btn big', onclick: () => { ledger.put('loans', { ...loan, back: today() }); buzz(50); toast('Back home.'); render(); } }, 'It came back')
+      ? h('button', { type: 'button', class: 'btn big', onclick: () => {
+        const rec = ledger.undoable(() => ledger.put('loans', { ...loan, back: today() }));
+        buzz(50); undoToast('Back home.', ledger, rec, { render }); render();
+      } }, 'It came back')
       : h('button', { type: 'button', class: 'btn big', onclick: () => lend(p) }, 'Lend it out')),
     r ? h('section', { class: 'card' }, h('h2', {}, 'Last reading'),
       h('p', {}, h('span', { class: 'chip ' + (STATE[hl.state] || '') }, hl.chip), ` ${stampText(when(r))}`),
@@ -120,8 +123,8 @@ async function lend(p) {
   const v = await sheet({ title: `Lend ${p.label || 'pack ' + p.id}`, ok: 'Lend', body: dl, autofocus: true, check: v => refusedLine(made(v)), fields: [
     { name: 'who', label: 'To', required: true, list: 'people' }, { name: 'note', label: 'Note', placeholder: 'With the impact driver' } ] });
   if (!v || v.__danger || !v.who) return;
-  ledger.put('loans', made(v));
-  buzz(50); toast(`Lent to ${v.who}.`); render();
+  const rec = ledger.undoable(() => ledger.put('loans', made(v)));   // Undo, for a few seconds: not lent after all
+  buzz(50); undoToast(`Lent to ${v.who}.`, ledger, rec, { render }); render();
 }
 
 // A loan from the history, to put right: who, the dates, or gone altogether (lent by mistake).
@@ -141,7 +144,10 @@ async function editLoan(l) {
     { name: 'note', label: 'Note', value: l.note } ] });
   if (!v) return;
   if (v.__danger) {
-    if (await confirmSheet('Delete this loan?', `${l.who}, ${dayText(l.out)} to ${dayText(l.back)}. It goes from the pack's history.`, 'Delete', { danger: true })) { ledger.del('loans', l.id); toast('Loan deleted.'); render(); }
+    if (await confirmSheet('Delete this loan?', `${l.who}, ${dayText(l.out)} to ${dayText(l.back)}. It goes from the pack's history.`, 'Delete', { danger: true })) {
+      const rec = ledger.undoable(() => ledger.del('loans', l.id));
+      undoToast('Loan deleted.', ledger, rec, { render }); render();
+    }
     return;
   }
   ledger.put('loans', made(v));
@@ -201,9 +207,11 @@ async function editPack(p) {
     if (!await confirmSheet(`Delete pack ${p.id}?`, 'Its loans and link go; Cellmate\'s readings stay in the ledger.', 'Delete', { danger: true })) return;
     // its loans go (a new pack with this number starts with none), and it stays as a retired record so the readings it
     // had aren't offered as "not linked" (a reading taken after now is)
-    for (const l of loans().filter(l => l.pack === p.id)) ledger.del('loans', l.id);
-    ledger.put('packs', { id: p.id, retired: true, gone: [...new Set([...(p.gone || []), p.rom].filter(Boolean))], goneAt: Date.now() });
-    go('#'); return;
+    const rec = ledger.undoable(() => {
+      for (const l of loans().filter(l => l.pack === p.id)) ledger.del('loans', l.id);
+      ledger.put('packs', { id: p.id, retired: true, gone: [...new Set([...(p.gone || []), p.rom].filter(Boolean))], goneAt: Date.now() });
+    });
+    go('#'); undoToast(`Pack ${p.id} deleted.`, ledger, rec, { render, undone: () => go('#' + p.id) }); return;
   }
   const id = number(v);
   // a pack once deleted under this number keeps its readings out of "not linked" under the new one too

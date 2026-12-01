@@ -133,12 +133,86 @@ export async function appChecks({ page, ctx, base, assert }) {
   await relinkChecks({ page, base, assert });
   await longLoanChecks({ ctx, base, assert });
   await oneDigitChecks({ page, base, assert });
+  await undoChecks({ ctx, base, assert });
   // Back from a pack 40 rows down lands where the list was
   const { backKeepsPlace } = await import('./kit-checks.mjs');
   // every link, button and card header on the sample's screens is a 44 px target
   await (await import('./kit-checks.mjs')).targetsAudit({ browser: ctx.browser(), base, assert, hashes: ['', '#01', '#02', '#03', '#09'] });
   await backKeepsPlace({ browser: ctx.browser(), base, assert, app: 'packrat', colls: { reads: [], loans: [],
     packs: Array.from({ length: 50 }, (_, i) => ({ id: String(i + 1).padStart(2, '0'), label: `5.0 Ah #${i + 1}`, model: 'BL1850B' })) } });
+}
+
+// Undo, in the toast for a few seconds after Lend, It came back and Delete: the loan or pack goes back as it was, on the
+// sheet too (a deleted pack with its loans, and its page again); a change another phone made since is never undone.
+async function undoChecks({ ctx, base, assert }) {
+  const { DemoLedger } = await import(new URL('../js/kit/ledger.js', import.meta.url));
+  const google = new DemoLedger({ 'packrat.packs': [{ id: '05', label: '5.0 Ah #5', model: 'BL1850B', rom: '28F1A20C1C0000B2' }],
+    'packrat.loans': [{ id: 'old1', pack: '05', who: 'Cousin', out: '2026-09-01', back: '2026-09-10' }] });
+  const phone = await ctx.browser().newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
+  try {
+    await phone.route('https://script.google.com/**', route => route.fulfill({ contentType: 'application/json', body: JSON.stringify(google.handle(JSON.parse(route.request().postData() || '{}'))) }));
+    await phone.addInitScript(() => { try { localStorage.getItem('packrat.ledger') || localStorage.setItem('packrat.ledger',
+      JSON.stringify({ url: 'https://script.google.com/macros/s/AKfyTEST/exec', key: 'k'.repeat(40) })); } catch {} });
+    const p = await phone.newPage();
+    const saved = () => p.waitForFunction(() => window.__packrat.ledger.pending === 0 && /^(Up to date|Saved)$/.test(document.querySelector('#sync').textContent));
+    const undo = async said => { await p.click('#toast.show .toast-act'); await p.waitForSelector(`#toast.show >> text=${said}`); };
+    const loans = () => Object.values(google.store['packrat.loans']);
+    await p.goto(base + '#05');
+    await p.waitForSelector('.tape >> text=5.0 Ah #5');
+    // Lent by mistake: Undo, and the loan is gone from the sheet
+    await p.click('text=Lend it out');
+    await p.fill('#f-who', 'Neighbor');
+    await p.click('dialog >> button[type=submit]');
+    await p.waitForSelector('#toast.show >> text=Lent to Neighbor.');
+    await saved();
+    const lent = loans().find(l => l.who === 'Neighbor');
+    await undo('Undone.');
+    await p.waitForSelector('text=Lend it out');
+    await saved();
+    assert.equal(google.store['packrat.loans'][lent.id]._deleted, true, 'the loan stayed on the sheet');
+    // It came back by mistake: Undo, out again
+    await p.click('text=Lend it out');
+    await p.fill('#f-who', 'Sister');
+    await p.click('dialog >> button[type=submit]');
+    await saved();
+    await p.click('text=It came back');
+    await p.waitForSelector('#toast.show >> text=Back home.');
+    await saved();
+    await undo('Undone.');
+    await p.waitForSelector('.notice.warn >> text=Out with Sister');
+    await saved();
+    const sister = loans().find(l => l.who === 'Sister');
+    assert.equal(sister.back, null);
+    // It came back, then another phone wrote a note on the loan: not undone
+    await p.click('text=It came back');
+    await saved();
+    google.write('packrat.loans', { ...google.store['packrat.loans'][sister.id], note: 'with the charger' });
+    await undo('Not undone: it was changed on another phone or laptop since.');
+    assert.equal(google.store['packrat.loans'][sister.id].note, 'with the charger');
+    // Delete the pack (its loans go with it), then Undo: the pack, its link and its loans are back, and its page
+    await p.click('#app >> text=Edit');
+    await p.click('dialog[open] button.danger');
+    await p.click('dialog[open] button[type=submit]');
+    await p.waitForSelector('#toast.show >> text=Pack 05 deleted.');
+    await saved();
+    assert.deepEqual([google.store['packrat.packs']['05'].retired, loans().filter(l => !l._deleted).length], [true, 0]);
+    await undo('Undone.');
+    await p.waitForSelector('.tape >> text=5.0 Ah #5');
+    assert.equal(await p.evaluate(() => location.hash), '#05');
+    await saved();
+    const pk = google.store['packrat.packs']['05'];
+    assert.deepEqual([pk.retired, pk.rom, google.store['packrat.loans'].old1._deleted, google.store['packrat.loans'][sister.id]._deleted], [undefined, '28F1A20C1C0000B2', undefined, undefined]);
+    // a loan deleted from the history, then Undo
+    await p.click('button.loan >> text=Cousin');
+    await p.click('dialog >> text=Delete');
+    await p.click('dialog >> button[type=submit]');
+    await p.waitForSelector('#toast.show >> text=Loan deleted.');
+    await saved();
+    await undo('Undone.');
+    await p.waitForSelector('button.loan >> text=Cousin');
+    await saved();
+    assert.equal(google.store['packrat.loans'].old1._deleted, undefined);
+  } finally { await phone.close(); }
 }
 
 // Cellmate read two new batteries before either pack was linked, and each pack was linked to the other's reading (the
