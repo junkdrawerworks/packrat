@@ -141,6 +141,8 @@ export async function appChecks({ page, ctx, base, assert }) {
   // a field is named by its label alone, and its hint is its description
   await (await import('./kit-checks.mjs')).sheetNames({ browser: ctx.browser(), base, assert, path: '#01', open: ['#app >> text=Edit'],
     fields: [['Number', 'The number on its sticker. Changing it needs a new sticker.'], ['Name', '']] });
+  // the phone's text at 150% and 200%: names read whole, nothing runs off the screen
+  await (await import('./kit-checks.mjs')).zoomChecks({ browser: ctx.browser(), base, assert, hashes: ['', '#02', '#03'], sheet: { hash: '#01', open: ['text=Lend it out'] } });
   // what a screen reader is handed: a press's toast, not the screen
   await (await import('./kit-checks.mjs')).liveChecks({ browser: ctx.browser(), base, assert, path: '#01', press: async p => { await p.click('text=Lend it out'); await p.fill('#f-who', 'Neighbor'); await p.click('dialog >> button[type=submit]'); } });
   // Back from a pack 40 rows down lands where the list was

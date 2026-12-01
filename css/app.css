@@ -3,7 +3,7 @@
 @media (prefers-color-scheme: dark) { :root { --accent: #6FD3DB; --accent-ink: #062A2D; --tape: #0A6E77; --tape-edge: #023A3F; } }
 .row .chip + .chip { margin-left: -6px; }
 .row .num { flex: none; min-width: 46px; width: auto; padding: 0 6px; height: 46px; border-radius: 10px; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; font: 700 24px/1 var(--display); }
-.cells { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin: 8px 0 12px; }
+.cells { display: grid; grid-template-columns: repeat(auto-fit, minmax(40px, 1fr)); gap: 8px; margin: 8px 0 12px; } /* five across, or in rows on a page made narrow by larger text */
 .cell { display: flex; flex-direction: column; align-items: center; gap: 2px; }
 .cell i { display: flex; align-items: flex-end; width: 100%; height: 70px; border-radius: 6px; background: var(--soft); overflow: hidden; }
 .cell i b { display: block; width: 100%; background: var(--ok); }
