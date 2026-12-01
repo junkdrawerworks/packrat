@@ -57,7 +57,7 @@ export async function appChecks({ page, ctx, base, assert }) {
   await page.evaluate(() => { const { ledger, render } = window.__packrat; ledger.put('packs', { ...ledger.doc('packs', '02'), tagged: '2026-11-20' }); render(); });
   await page.waitForSelector('.nfc .state >> text=Written Nov 20, 2026.');
   await page.click('#app >> text=Edit');
-  assert.equal(await page.locator('label[for=f-id] small').textContent(), 'The number on its sticker. Changing it needs a new sticker.');
+  assert.equal(await page.locator('#f-id-hint').textContent(), 'The number on its sticker. Changing it needs a new sticker.');
   // a number another pack has: the sheet stays open with what was typed, and says so
   await page.fill('#f-note', 'Runs warm on the circular saw');
   await page.fill('#f-id', '03');
@@ -138,6 +138,9 @@ export async function appChecks({ page, ctx, base, assert }) {
   await (await import('./kit-checks.mjs')).focusChecks({ browser: ctx.browser(), base, assert, row: 'a.row[href="#01"]', name: '5.0 Ah #1',
     press: async p => { await p.locator('button', { hasText: 'Lend it out' }).focus(); await p.keyboard.press('Enter'); await p.fill('#f-who', 'Neighbor'); await p.keyboard.press('Enter'); },
     kept: 'h2.tape' });
+  // a field is named by its label alone, and its hint is its description
+  await (await import('./kit-checks.mjs')).sheetNames({ browser: ctx.browser(), base, assert, path: '#01', open: ['#app >> text=Edit'],
+    fields: [['Number', 'The number on its sticker. Changing it needs a new sticker.'], ['Name', '']] });
   // what a screen reader is handed: a press's toast, not the screen
   await (await import('./kit-checks.mjs')).liveChecks({ browser: ctx.browser(), base, assert, path: '#01', press: async p => { await p.click('text=Lend it out'); await p.fill('#f-who', 'Neighbor'); await p.click('dialog >> button[type=submit]'); } });
   // Back from a pack 40 rows down lands where the list was
