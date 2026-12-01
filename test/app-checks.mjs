@@ -134,6 +134,10 @@ export async function appChecks({ page, ctx, base, assert }) {
   await longLoanChecks({ ctx, base, assert });
   await oneDigitChecks({ page, base, assert });
   await undoChecks({ ctx, base, assert });
+  // a screen reader's place: the pack's name is a heading and takes the focus; Lend done, the focus is on it again
+  await (await import('./kit-checks.mjs')).focusChecks({ browser: ctx.browser(), base, assert, row: 'a.row[href="#01"]', name: '5.0 Ah #1',
+    press: async p => { await p.locator('button', { hasText: 'Lend it out' }).focus(); await p.keyboard.press('Enter'); await p.fill('#f-who', 'Neighbor'); await p.keyboard.press('Enter'); },
+    kept: 'h2.tape' });
   // Back from a pack 40 rows down lands where the list was
   const { backKeepsPlace } = await import('./kit-checks.mjs');
   // every link, button and card header on the sample's screens is a 44 px target

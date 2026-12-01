@@ -43,7 +43,7 @@ const STATE = { ok: 'ok', warn: 'warn', bad: 'bad' };
 function packRow(p) {
   const rs = readsFor(p, reads()), r = rs[0];
   const hl = health(lastCells(rs)), loan = openLoan(p, loans());
-  return h('li', {}, h('a', { class: 'row', href: '#' + p.id },
+  return h('li', {}, h('a', { class: 'row', href: '#' + p.id, 'data-key': 'pack:' + p.id },
     h('span', { class: 'num' }, p.id),
     h('span', { class: 'main' }, h('span', { class: 't' }, p.label || p.model || 'Pack ' + p.id), h('span', { class: 's' }, loan ? [`Out with ${loan.who} · `, h('span', { style: 'white-space:nowrap' }, loanAge(loan))] : r ? `${r.cycles} cycles · read ${dayText(today(new Date(when(r))))}` : p.rom ? 'No readings yet' : 'Not linked to Cellmate')),
     loan ? h('span', { class: 'chip warn' }, 'out') : null,
@@ -80,7 +80,7 @@ function renderPack(p) {
     ah ? [h('dt', {}, 'Capacity'), h('dd', {}, `${Number(ah).toFixed(1)} Ah`)] : null].filter(Boolean);
   return [
     h('p', { class: 'crumb' }, h('a', { href: '#' }, '‹ All packs')),
-    h('div', { class: 'tape-wrap' }, h('span', { class: 'tape-cap' }, `Pack ${p.id}${p.model ? ' · ' + p.model : ''}`), h('div', { class: 'tape' }, p.label || p.model || 'Pack ' + p.id)),
+    h('div', { class: 'tape-wrap' }, h('span', { class: 'tape-cap' }, `Pack ${p.id}${p.model ? ' · ' + p.model : ''}`), h('h2', { class: 'tape' }, p.label || p.model || 'Pack ' + p.id)),
     p.note ? h('p', { class: 'note' }, p.note) : null,
     loan ? h('div', { class: 'notice warn' }, h('p', {}, h('b', {}, `Out with ${loan.who}`), ` since ${dayText(loan.out)} `, h('span', { style: 'white-space:nowrap' }, `(${loanAgeWords(loan)}).`), loan.note ? ' ' + loan.note : '')) : null,
     h('div', { class: 'btns stack' }, loan
@@ -106,7 +106,7 @@ function renderPack(p) {
     rs.length > 1 ? h('section', {}, h('h2', {}, 'History'), h('div', { class: 'tbl' }, h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'When'), h('th', {}, 'Cycles'), h('th', {}, 'Spread'))),
       h('tbody', {}, rs.slice(0, 12).map(x => h('tr', {}, h('td', {}, dayText(today(new Date(when(x))))), h('td', { class: 'm' }, x.cycles), h('td', { class: 'm' }, x.spreadmV != null ? x.spreadmV + ' mV' : '—'))))))) : null,
     past.length ? h('section', {}, h('h2', {}, 'Lent before'), h('ul', { class: 'loans' }, past.map(l => h('li', {},
-      h('button', { type: 'button', class: 'loan', onclick: () => editLoan(l) }, `${l.who}: ${dayText(l.out)} to ${dayText(l.back)}`))))) : null,
+      h('button', { type: 'button', class: 'loan', 'data-key': 'loan:' + l.id, onclick: () => editLoan(l) }, `${l.who}: ${dayText(l.out)} to ${dayText(l.back)}`))))) : null,
     h('div', { class: 'btns' },
       h('button', { type: 'button', class: 'btn ghost', onclick: () => link(p) }, p.rom ? 'Relink to Cellmate' : 'Link to Cellmate'),
       h('button', { type: 'button', class: 'btn ghost', onclick: () => editPack(p) }, 'Edit')),
