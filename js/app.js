@@ -1,6 +1,6 @@
 // Packrat: a sticker on every Makita pack. Tap it for the pack's health over time (from Cellmate's readings),
 // its charge count, and who has it when it's lent out.
-import { $, h, mount, toast, undoToast, sayLedger, sheet, confirmSheet, route, go, dayText, ageText, daysSince, stampText, today, buzz, held, sampleLink, onRoute } from './kit/ui.js';
+import { $, h, mount, toast, undoToast, sayLedger, sheet, confirmSheet, route, go, dayText, ageText, daysSince, stampText, today, buzz, held, sampleLink, onRoute, crumb } from './kit/ui.js';
 import { Ledger, watchConnectLinks, refusedLine, STILL_LOADING } from './kit/ledger.js';
 import { tagUrl, newId } from './kit/tags.js';
 import { nfcPanel } from './kit/panel.js';
@@ -79,7 +79,7 @@ function renderPack(p) {
     p.bought ? [h('dt', {}, 'Bought'), h('dd', {}, dayText(p.bought) + (daysSince(p.bought) >= 1 ? ` · ${ageText(p.bought)}` : ''))] : null,
     ah ? [h('dt', {}, 'Capacity'), h('dd', {}, `${Number(ah).toFixed(1)} Ah`)] : null].filter(Boolean);
   return [
-    h('p', { class: 'crumb' }, h('a', { href: '#' }, '‹ All packs')),
+    crumb('#', 'All packs'),
     h('div', { class: 'tape-wrap' }, h('span', { class: 'tape-cap' }, `Pack ${p.id}${p.model ? ' · ' + p.model : ''}`), h('h2', { class: 'tape' }, p.label || p.model || 'Pack ' + p.id)),
     p.note ? h('p', { class: 'note' }, p.note) : null,
     loan ? h('div', { class: 'notice warn' }, h('p', {}, h('b', {}, `Out with ${loan.who}`), ` since ${dayText(loan.out)} `, h('span', { style: 'white-space:nowrap' }, `(${loanAgeWords(loan)}).`), loan.note ? ' ' + loan.note : '')) : null,
@@ -243,7 +243,7 @@ function render() {
   let body;
   if (r.view === 'item') {
     const p = pack(r.id), wait = ledger.notReady('packs');
-    body = p ? renderPack(p) : [h('p', { class: 'crumb' }, h('a', { href: '#' }, '‹ All packs')), h('p', { class: 'empty' }, wait || `No pack ${r.id} yet.`),
+    body = p ? renderPack(p) : [crumb('#', 'All packs'), h('p', { class: 'empty' }, wait || `No pack ${r.id} yet.`),
       !wait ? h('div', { class: 'btns' }, h('button', { type: 'button', class: 'btn', onclick: fresh(() => pack(r.id) ? render() : editPack({ id: r.id })) }, `Add pack ${r.id}`)) : null];
   } else body = renderHome();
   mount(app, body);
